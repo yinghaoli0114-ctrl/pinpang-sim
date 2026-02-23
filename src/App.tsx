@@ -49,7 +49,7 @@ interface GameEvent {
 
 interface GameState {
   stage: number; // 0: Init, 1: Dragon Gate, 2: Journey, 3: Beachhead, 4: Peak, 5: End
-  month: number; // Used as counter for months
+  month: number; // Used as counter for quarters/months
   ap: number;
   stats: Stats;
   nationality: Nationality | null;
@@ -71,6 +71,7 @@ interface GameState {
   showTransition: boolean;
   transitionText: string;
   showIntro: boolean;
+  showStageIntro: boolean;
 }
 
 // --- Constants ---
@@ -82,6 +83,15 @@ const STAGE_NAMES = [
   "抢滩 (Beachhead)",
   "巅峰 (Peak)",
   "落幕 (End)"
+];
+
+const STAGE_INTRO_TEXTS = [
+  "",
+  "【龙门：省队少年】\n你现在是一名省队的边缘球员。每天重复着数万次的挥拍，只为在那张绿色的球台前站稳脚跟。你的目标是：在这一年的四次考核中证明自己，敲开国家队的大门。",
+  "【征途：国乒新星】\n你终于穿上了那件印着国旗的球衣。这里是天才的聚集地，也是压力的火药桶。你将代表国家出征国际赛场。你的目标是：在世界巡回赛中崭露头角，拿到属于你的第一枚大赛奖牌。",
+  "【抢滩：奥运周期】\n你是世界排名顶尖的选手，但奥运名额只有两个。每一场比赛的胜负都关乎积分，关乎那个通往最高殿堂的机会。你的目标是：疯狂刷排名，确保你的奥运席位。",
+  "【巅峰：大满贯之路】\n你站在了世界的顶端。所有的对手都在研究你，所有的聚光灯都在追随你。你的目标是：完成最后一块拼图，成就大满贯的伟业。",
+  "【落幕：传奇终章】\n身体在老去，但斗志未减。这是你最后的一舞。你的目标是：优雅地告别，留下属于你的传奇。"
 ];
 
 const STAGE_GOALS = [
@@ -129,7 +139,7 @@ export default function App() {
       skill: 10,
       mental: 50,
       health: 100,
-      wealth: 1000,
+      wealth: 3000,
       fame: 0
     },
     nationality: null,
@@ -147,7 +157,8 @@ export default function App() {
     usedEventIds: [],
     showTransition: false,
     transitionText: "",
-    showIntro: true
+    showIntro: true,
+    showStageIntro: false
   });
 
   const [selectionStep, setSelectionStep] = useState(0);
@@ -187,8 +198,8 @@ export default function App() {
   };
 
   const getThreshold = () => {
-    if (state.nationality === 'CN') return { skill: 150, mental: 85 };
-    return { skill: 100, mental: 70 };
+    if (state.nationality === 'CN') return { skill: 80, mental: 75 };
+    return { skill: 60, mental: 60 };
   };
 
   const Stage1_EventLibrary: GameEvent[] = [
@@ -486,19 +497,19 @@ export default function App() {
   const getActionValues = (type: string) => {
     const efficiency = state.nationality === 'CN' ? 1.2 : 1.0;
     const healthLossMod = state.nationality === 'GER' ? 0.8 : 1.0;
-    const styleMod = state.style === 'PENHOLD' ? { skill: 1.2, health: 1.5 } : { skill: 1.0, health: 1.0 };
+    const styleMod = state.style === 'PENHOLD' ? { skill: 1.2, health: 1.3 } : { skill: 1.0, health: 1.0 };
 
     switch (type) {
       case 'BASIC_TRAIN':
-        return { skill: 5 * efficiency * styleMod.skill, health: -5 * healthLossMod * styleMod.health, mental: -2 };
+        return { skill: 8 * efficiency * styleMod.skill, health: -3 * healthLossMod * styleMod.health, mental: -1 };
       case 'HARD_TRAIN':
-        return { skill: 12 * efficiency * styleMod.skill, health: -15 * healthLossMod * styleMod.health, mental: -8 };
+        return { skill: 18 * efficiency * styleMod.skill, health: -10 * healthLossMod * styleMod.health, mental: -5 };
       case 'COMMERCIAL':
-        return { wealth: (state.stats.fame * 50) + 500, fame: 2 };
+        return { wealth: (state.stats.fame * 200) + 2000, fame: 4 };
       case 'PSYCHOLOGY':
-        return { mental: 20, wealth: -1000 };
+        return { mental: 20, wealth: -800 };
       case 'MEDICAL':
-        return { health: 25, wealth: -2000 };
+        return { health: 25, wealth: -1200 };
       default:
         return {};
     }
@@ -542,8 +553,8 @@ export default function App() {
   const nextMonth = () => {
     if (state.isGameOver || state.currentEvent) return;
 
-    // Stage 1 Selection Logic (Month 6)
-    if (state.stage === 1 && state.month === 6) {
+    // Stage 1 Selection Logic (Quarter 4)
+    if (state.stage === 1 && state.month === 4) {
       const threshold = getThreshold();
       if (state.stats.skill >= threshold.skill && state.stats.mental >= threshold.mental) {
         setState(prev => ({ 
@@ -552,7 +563,7 @@ export default function App() {
           transitionText: "选拔日：你凭借出色的表现入选了国家队！新的征程开始了。"
         }));
         setTimeout(() => {
-          setState(prev => ({ ...prev, stage: 2, month: 1, ap: 3, showTransition: false }));
+          setState(prev => ({ ...prev, stage: 2, month: 1, ap: 3, showTransition: false, showStageIntro: true }));
         }, 3000);
       } else {
         setState(prev => ({ 
@@ -565,7 +576,7 @@ export default function App() {
     }
 
     // Match Settlement Logic
-    const opponentStrength = state.stage * 50 + (state.month * 10);
+    const opponentStrength = state.stage * 40 + (state.month * 15);
     const myPower = state.stats.skill * (state.stats.mental / 50);
     const win = myPower > opponentStrength;
 
@@ -577,12 +588,12 @@ export default function App() {
       const fameGain = 10 + state.stage * 5;
       const wealthGain = 1000 + state.stage * 2000;
       sDiff = { fame: fameGain, wealth: wealthGain, mental: 5 };
-      logMsg = `月度循环赛：胜利。你在积分榜上位列前茅。名声+${fameGain}。`;
-      transitionMsg = "这个月的汗水没有白流，你在赛场上证明了自己。";
+      logMsg = `季度循环赛：胜利。你在积分榜上位列前茅。名声+${fameGain}。`;
+      transitionMsg = "这个季度的汗水没有白流，你在赛场上证明了自己。";
     } else {
       sDiff = { mental: -10, fame: -2 };
-      logMsg = "月度循环赛：失利。排名下滑，压力倍增。";
-      transitionMsg = "失利并不可怕，可怕的是失去斗志。下个月，一定要赢回来。";
+      logMsg = "季度循环赛：失利。排名下滑，压力倍增。";
+      transitionMsg = "失利并不可怕，可怕的是失去斗志。下个季度，一定要赢回来。";
     }
 
     updateStats(sDiff);
@@ -631,7 +642,7 @@ export default function App() {
     let s = { ...state.stats };
     if (h === 'LEFT') s.fame += 5;
     if (st === 'PENHOLD') s.skill += 15;
-    setState(prev => ({ ...prev, hand: h, style: st, stage: 1 }));
+    setState(prev => ({ ...prev, hand: h, style: st, stage: 1, showStageIntro: true }));
     addLog("你的职业生涯正式开启。");
   };
 
@@ -661,7 +672,7 @@ export default function App() {
             </div>
             <div className="flex justify-between text-sm">
               <span className="opacity-50 uppercase tracking-widest">职业时长</span>
-              <span className="font-mono text-[#d4af37]">{state.month} 个月</span>
+              <span className="font-mono text-[#d4af37]">{state.month} 季度</span>
             </div>
           </div>
           <button 
@@ -722,8 +733,53 @@ export default function App() {
             <StatItem icon={Coins} label="财富" value={state.stats.wealth} color="text-emerald-400" />
             <StatItem icon={Star} label="名声" value={state.stats.fame} color="text-purple-400" />
           </div>
+          <div className="max-w-2xl mx-auto mt-2 flex justify-between items-center px-2">
+            <div className="text-[10px] text-white/40 uppercase tracking-widest">
+              {STAGE_NAMES[state.stage]} | 第 {state.month} 季度
+            </div>
+            <div className="text-[10px] text-[#d4af37] uppercase tracking-widest font-bold">
+              行动点: {state.ap} / 3
+            </div>
+          </div>
         </div>
       )}
+
+      {/* Stage Intro Overlay */}
+      <AnimatePresence>
+        {state.showStageIntro && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[250] bg-black/95 flex items-center justify-center p-8 text-center"
+          >
+            <div className="max-w-md space-y-8">
+              <motion.div
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                className="space-y-6"
+              >
+                <h2 className="text-2xl font-bold text-[#d4af37] tracking-widest uppercase italic">
+                  {STAGE_NAMES[state.stage]}
+                </h2>
+                <div className="w-12 h-[1px] bg-[#d4af37]/50 mx-auto" />
+                <p className="text-white/80 leading-relaxed font-serif italic whitespace-pre-wrap">
+                  {STAGE_INTRO_TEXTS[state.stage]}
+                </p>
+              </motion.div>
+              
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setState(prev => ({ ...prev, showStageIntro: false }))}
+                className="px-8 py-3 bg-[#d4af37] text-black font-bold rounded-full uppercase tracking-widest text-xs"
+              >
+                接受挑战
+              </motion.button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <main className="max-w-2xl mx-auto p-6 space-y-8 pb-24">
         {/* Intro Screen */}
@@ -767,14 +823,12 @@ export default function App() {
                   onClick={() => setState(prev => ({ ...prev, showIntro: false }))}
                   className="px-8 py-3 border border-[#d4af37] text-[#d4af37] rounded-full hover:bg-[#d4af37] hover:text-black transition-all uppercase tracking-widest text-xs font-bold"
                 >
-                  踏入赛场
+                  开启命运
                 </motion.button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Stage 0: Initialization */}
         {state.stage === 0 && (
           <div className="space-y-12 py-12">
             <div className="text-center space-y-4">
@@ -796,9 +850,9 @@ export default function App() {
                     <span>选择你的出生地</span>
                   </div>
                   <div className="grid gap-4">
-                    <ActionCard title="中国 (CN)" description="乒乓王国，这里的空气中都弥漫着竞争的味道。你将获得最顶级的训练资源，但也要面对最残酷的选拔。每一个球台后面都站着十个想取代你的人。" cost="训练效率 +20%" onClick={() => selectNationality('CN')} />
-                    <ActionCard title="德国 (GER)" description="严谨的职业化体系，科学的康复保障。你在这里学会如何像机器一样精准，并拥有更长的职业寿命。健康是你最宝贵的资产。" cost="健康损耗 -20%" onClick={() => selectNationality('GER')} />
-                    <ActionCard title="日本 (JPN)" description="少年成名的摇篮，充满灵性的打法。你将在极早的年纪就踏入国际赛场，虽然身体条件略逊，但你的灵气无人能敌。" cost="初始能力 +10" onClick={() => selectNationality('JPN')} />
+                    <ActionCard title="中国 (CN)" description="乒乓王国，这里的空气中都弥漫着竞争的味道。你将获得最顶级的训练资源，但也要面对最残酷的选拔。每一个球台后面都站着十个想取代你的人。" cost="天赋：训练效率极高" onClick={() => selectNationality('CN')} />
+                    <ActionCard title="德国 (GER)" description="严谨的职业化体系，科学的康复保障。你在这里学会如何像机器一样精准，并拥有更长的职业寿命。健康是你最宝贵的资产。" cost="天赋：健康损耗降低" onClick={() => selectNationality('GER')} />
+                    <ActionCard title="日本 (JPN)" description="少年成名的摇篮，充满灵性的打法。你将在极早的年纪就踏入国际赛场，虽然身体条件略逊，但你的灵气无人能敌。" cost="天赋：初始能力加成" onClick={() => selectNationality('JPN')} />
                   </div>
                 </motion.div>
               )}
@@ -816,9 +870,9 @@ export default function App() {
                     <span>选择家庭背景</span>
                   </div>
                   <div className="grid gap-4">
-                    <ActionCard title="体育世家" description="你的父母曾是国手，你的童年是在训练馆的球台下度过的。你拥有与生俱来的球感和广泛的人脉，起点远超常人。" cost="能力 +20, 名声 +10" onClick={() => selectBackground('ATHLETE')} />
-                    <ActionCard title="普通工薪" description="你没有显赫的背景，只有一颗不服输的心。在简陋的球台上，你磨砺出了钢铁般的意志和强健的体魄，你深知机会来之不易。" cost="心态 +20, 健康 +10" onClick={() => selectBackground('WORKER')} />
-                    <ActionCard title="富二代" description="金钱可以买到最好的器材和私人教练。你不需要为生活发愁，可以全身心地投入到这项运动中，甚至能通过商业运作提升名气。" cost="财富 +50000, 名声 +5" onClick={() => selectBackground('RICH')} />
+                    <ActionCard title="体育世家" description="你的父母曾是国手，你的童年是在训练馆的球台下度过的。你拥有与生俱来的球感和广泛的人脉，起点远超常人。" cost="优势：能力与名声加成" onClick={() => selectBackground('ATHLETE')} />
+                    <ActionCard title="普通工薪" description="你没有显赫的背景，只有一颗不服输的心。在简陋的球台上，你磨砺出了钢铁般的意志和强健的体魄，你深知机会来之不易。" cost="优势：心态与健康加成" onClick={() => selectBackground('WORKER')} />
+                    <ActionCard title="富二代" description="金钱可以买到最好的器材和私人教练。你不需要为生活发愁，可以全身心地投入到这项运动中，甚至能通过商业运作提升名气。" cost="优势：巨额初始财富" onClick={() => selectBackground('RICH')} />
                   </div>
                 </motion.div>
               )}
@@ -856,8 +910,8 @@ export default function App() {
                   </div>
                   <div className="grid gap-4">
                     <ActionCard title="右手横板" description="最主流的打法，攻守平衡。你拥有极佳的防守面积和后期潜力，虽然起步平稳，但上限极高，是通往大满贯的康庄大道。" cost="均衡发展" onClick={() => selectStyle('RIGHT', 'SHAKEHAND')} />
-                    <ActionCard title="左手横板" description="稀缺的左手打法，天然的线路优势。你会在双打中成为香饽饽，名声的积累速度远超常人，你是赛场上最独特的风景。" cost="名声获取快" onClick={() => selectStyle('LEFT', 'SHAKEHAND')} />
-                    <ActionCard title="右手直拍" description="日渐稀缺的艺术打法。前三板进攻如暴风骤雨，极具观赏性。虽然对体能要求极高，但你的爆发力足以让任何对手胆寒。" cost="初始能力极高" onClick={() => selectStyle('RIGHT', 'PENHOLD')} />
+                    <ActionCard title="左手横板" description="稀缺的左手打法，天然的线路优势。你会在双打中成为香饽饽，名声的积累速度远超常人，你是赛场上最独特的风景。" cost="优势：名声获取快" onClick={() => selectStyle('LEFT', 'SHAKEHAND')} />
+                    <ActionCard title="右手直拍" description="日渐稀缺的艺术打法。前三板进攻如暴风骤雨，极具观赏性。虽然对体能要求极高，但你的爆发力足以让任何对手胆寒。" cost="优势：初始能力极高" onClick={() => selectStyle('RIGHT', 'PENHOLD')} />
                   </div>
                 </motion.div>
               )}
@@ -877,7 +931,7 @@ export default function App() {
               >
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">国家队选拔倒计时</span>
-                  <span className="text-lg font-mono font-bold text-[#d4af37]">{7 - state.month} 个月</span>
+                  <span className="text-lg font-mono font-bold text-[#d4af37]">{5 - state.month} 季度</span>
                 </div>
                 <div className="flex justify-between text-[10px] text-white/60 uppercase tracking-widest">
                   <span>入选门槛</span>
@@ -886,7 +940,7 @@ export default function App() {
                 <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
                   <div 
                     className="h-full bg-[#d4af37] transition-all duration-500" 
-                    style={{ width: `${(state.month / 6) * 100}%` }}
+                    style={{ width: `${((state.month - 1) / 4) * 100}%` }}
                   />
                 </div>
               </motion.div>
@@ -1015,36 +1069,36 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <ActionCard 
                   title="基础训练" 
-                  description={`日复一日的挥拍，汗水浸透了地板。你在磨砺基本功，虽然枯燥，但这是通往巅峰的唯一基石。能力 +${Math.round(getActionValues('BASIC_TRAIN').skill)}。`} 
-                  cost="1 AP" 
+                  description={`磨练基本功，提升稳定性。虽然枯燥，但是一切技术的基石。`} 
+                  cost={`能力 +${Math.round(getActionValues('BASIC_TRAIN').skill)}, 健康 ${Math.round(getActionValues('BASIC_TRAIN').health)}, 心态 ${Math.round(getActionValues('BASIC_TRAIN').mental)}`} 
                   disabled={state.ap < 1}
                   onClick={() => handleAction('BASIC_TRAIN')} 
                 />
                 <ActionCard 
                   title="魔鬼训练" 
-                  description={`挑战身体和意志的极限。你在咆哮中完成每一组练习，肌肉在哀鸣，但你的技术在飞跃。能力 +${Math.round(getActionValues('HARD_TRAIN').skill)}。`} 
-                  cost="1 AP" 
+                  description={`挑战身体和意志的极限。肌肉在哀鸣，但你的技术在飞跃。`} 
+                  cost={`能力 +${Math.round(getActionValues('HARD_TRAIN').skill)}, 健康 ${Math.round(getActionValues('HARD_TRAIN').health)}, 心态 ${Math.round(getActionValues('HARD_TRAIN').mental)}`} 
                   disabled={state.ap < 1}
                   onClick={() => handleAction('HARD_TRAIN')} 
                 />
                 <ActionCard 
                   title="商业活动" 
-                  description={`在聚光灯下展示你的魅力。虽然会分散精力，但名声带来的财富足以让你购买更好的补给。财富 +${Math.round(getActionValues('COMMERCIAL').wealth)}。`} 
-                  cost="1 AP" 
+                  description={`参加赞助商活动或拍摄广告。名声越高，收益越丰厚。`} 
+                  cost={`财富 +${Math.round(getActionValues('COMMERCIAL').wealth)}, 名声 +${Math.round(getActionValues('COMMERCIAL').fame)}`} 
                   disabled={state.ap < 1}
                   onClick={() => handleAction('COMMERCIAL')} 
                 />
                 <ActionCard 
                   title="心理调节" 
-                  description={`在冥想中寻找内心的平静。你学会如何与压力共处，让心态重回巅峰。心态 +20。`} 
-                  cost="1 AP" 
+                  description={`在冥想中寻找内心的平静。学会如何与压力共处。`} 
+                  cost={`心态 +${Math.round(getActionValues('PSYCHOLOGY').mental)}, 财富 ${Math.round(getActionValues('PSYCHOLOGY').wealth)}`} 
                   disabled={state.ap < 1}
                   onClick={() => handleAction('PSYCHOLOGY')} 
                 />
                 <ActionCard 
                   title="医疗恢复" 
-                  description={`专业的理疗和按摩。你在修复疲惫的身体，为下一场战斗积蓄力量。健康 +25。`} 
-                  cost="1 AP" 
+                  description={`专业的理疗和按摩。你在修复疲惫的身体。`} 
+                  cost={`健康 +${Math.round(getActionValues('MEDICAL').health)}, 财富 ${Math.round(getActionValues('MEDICAL').wealth)}`} 
                   disabled={state.ap < 1}
                   onClick={() => handleAction('MEDICAL')} 
                 />
@@ -1054,7 +1108,7 @@ export default function App() {
                   className={`w-full text-center p-4 border rounded-xl transition-all duration-300 flex items-center justify-center gap-2
                     ${state.ap > 0 ? 'border-white/5 text-white/20 cursor-not-allowed' : 'border-[#d4af37] text-[#d4af37] hover:bg-[#d4af37] hover:text-black font-bold'}`}
                 >
-                  <span>{state.stage === 1 && state.month === 6 ? '进入国家队选拔' : '进入月度循环赛'}</span>
+                  <span>{state.stage === 1 && state.month === 4 ? '进入国家队选拔' : '进入季度结算'}</span>
                   <ChevronRight size={16} />
                 </button>
               </div>
